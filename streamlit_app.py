@@ -1,4 +1,4 @@
-
+﻿
 import streamlit as st
 import tempfile
 from pathlib import Path
@@ -7,7 +7,7 @@ import re
 import time
 import hashlib
 
-from wsl_runner import win_to_wsl_path, run_in_wsl_stream
+from wsl_runner import win_to_wsl_path, run_in_wsl_stream, copy_file_to_wsl, remove_wsl_path
 
 
 # ----------------------------
@@ -199,30 +199,35 @@ if start_clicked:
             out_dir.mkdir(exist_ok=True)
 
             # Convert Windows paths -> WSL paths (using the fixed distro)
-            in_zip_wsl = win_to_wsl_path(str(in_zip), WSL_DISTRO)
+            in_zip_wsl = None
             out_dir_wsl = win_to_wsl_path(str(out_dir), WSL_DISTRO)
             
-            langs_for_run = LANGS if mode_key == "dictionary" else "bul+ron+eng"
+            try:
+                # Copy ZIP into WSL /tmp to avoid /mnt/c permission or mount issues.
+                in_zip_wsl = copy_file_to_wsl(str(in_zip), WSL_DISTRO, suffix=".zip")
+                langs_for_run = LANGS if mode_key == "dictionary" else "bul+ron+eng"
 
-            # Call the WSL pipeline script (must exist at ~/ocr_pipeline.sh inside WSL)
-            wsl_cmd = (
-                f"bash ~/ocr_pipeline.sh "
-                f"{mode_key} "
-                f"'{in_zip_wsl}' "
-                f"'{out_dir_wsl}' "
-                f"{jobs} "
-                f"'{langs_for_run}' "
-                f"{export_docx_flag}"
-            )
-
-            with st.spinner("Работим по въпроса... (по-големите книги може да отнемат време)"):
-                run_in_wsl_stream(
-                    wsl_cmd,
-                    distro=WSL_DISTRO,
-                    on_line=push,
-                    timeout=8 * 3600
+                # Call the WSL pipeline script (must exist at ~/ocr_pipeline.sh inside WSL)
+                wsl_cmd = (
+                    f"bash ~/ocr_pipeline.sh "
+                    f"{mode_key} "
+                    f"'{in_zip_wsl}' "
+                    f"'{out_dir_wsl}' "
+                    f"{jobs} "
+                    f"'{langs_for_run}' "
+                    f"{export_docx_flag}"
                 )
 
+                with st.spinner("Работим по въпроса... (по-големите книги може да отнемат време)"):
+                    run_in_wsl_stream(
+                        wsl_cmd,
+                        distro=WSL_DISTRO,
+                        on_line=push,
+                        timeout=8 * 3600
+                    )
+            finally:
+                if in_zip_wsl:
+                    remove_wsl_path(in_zip_wsl, WSL_DISTRO)
             elapsed = time.time() - started
             st.success(f"✅ Done in {elapsed/60:.1f} minutes")
 
@@ -300,3 +305,4 @@ if start_clicked:
 
 # Винаги рендерираме панела за изтегляне – той гледа session_state
 render_download_panel()
+
