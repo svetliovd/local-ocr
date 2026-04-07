@@ -11,7 +11,7 @@ This project is OCR reader and file converter. It serves the following purposes:
 
 NotebookLM link:
 
-
+**https://notebooklm.google.com/notebook/83fe6406-ae5f-4662-bfc3-8a53408412ad**
 
 To run the application in WSL (Ubuntu), use one command:
 
